@@ -2,6 +2,10 @@
 
 A colorful, pure-terminal ASCII kaleidoscope screensaver built in C (zero external dependencies) and integrated with Omarchy's menu and idle service.
 
+![Kaleidoscope Screensaver Preview](assets/demo.gif)
+
+*[Watch the full 30fps MP4 clip](assets/demo.mp4)*
+
 ## Features
 
 - **100% Command-Line / Terminal Rendering**: Uses 24-bit ANSI truecolor escape sequences, synchronized frame output (`\x1b[?2026h`), and automatic terminal aspect-ratio correction so symmetry stays perfectly circular on any font or monitor.
