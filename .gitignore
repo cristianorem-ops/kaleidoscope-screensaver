@@ -1,3 +1,6 @@
 kaleidoscope-screensaver
+kaleidoscope-wayland
+*-client-protocol.h
+*-client-protocol.c
 *.o
 *.png

@@ -8,13 +8,14 @@ A colorful, pure-terminal ASCII kaleidoscope screensaver built in C (zero extern
 
 ## Features
 
-- **100% Command-Line / Terminal Rendering**: Uses 24-bit ANSI truecolor escape sequences, synchronized frame output (`\x1b[?2026h`), and automatic terminal aspect-ratio correction so symmetry stays perfectly circular on any font or monitor.
+- **100% Command-Line / Terminal Aesthetic**: Renders crisp monospace ASCII glyphs (`JetBrainsMono Nerd Font`) with vibrant 24-bit colors — available both as a **native Wayland `wlr-layer-shell` multi-monitor overlay** (`kaleidoscope-wayland`) and as an **interactive ANSI terminal CLI** (`kaleidoscope-screensaver`).
 - **True Dihedral ($D_n$) Kaleidoscope Symmetry**: Smoothly morphs across 6 geometric kaleidoscope scenes (4–16 mirror axes), combining stained-glass lattices, floral rosettes, crystal starbursts, and orbital mandalas.
 - **Letters, Numbers, & Squares**: Cycles automatically across `mixed` (squares + digits + letters), `squares` (`▫▪□░▒▓■█`), `numbers` (`0-9`), and `letters` (`A-Z` / `a-z`), plus a strict 7-bit `--ascii-only` mode.
 - **6 Vibrant Color Palettes**: `prism`, `neon`, `aurora`, `solar`, `ocean`, and `candy`.
-- **Omarchy Integration**:
-  - Launches fullscreen on all active monitors via `omarchy-kaleidoscope-screensaver` (respects `omarchy toggle screensaver` unless `force` is passed).
-  - Dismisses cleanly on any keypress, mouse click, or mouse movement.
+- **Native Omarchy / Hyprland Integration**:
+  - Covers every connected monitor simultaneously on the Wayland `OVERLAY` layer (`org.omarchy.screensaver`) without warping cursor focus or resetting Hyprland's idle timer.
+  - Hides the cursor and dismisses cleanly on any keypress, click, touch, or mouse movement on any display.
+  - Respects `omarchy toggle screensaver` unless `force` is passed.
   - Wired into **Omarchy Menu -> System -> Screensaver** (`~/.config/omarchy/extensions/omarchy-menu.jsonc`) and idle timeout (`~/.config/omarchy/plugins/<user>.idle/`).
 
 ## Quick Usage

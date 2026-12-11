@@ -1,23 +1,21 @@
 #!/bin/bash
-# omarchy-kaleidoscope-screensaver — Launch the ASCII kaleidoscope screensaver fullscreen on Omarchy.
+# omarchy-kaleidoscope-screensaver — Launch the ASCII kaleidoscope screensaver on every display.
+#
+# Uses the native Wayland wlr-layer-shell overlay (kaleidoscope-wayland) so it
+# covers every connected monitor simultaneously without warping cursor focus or
+# triggering compositor idle resets.
 #
 # Usage:
-#   omarchy-kaleidoscope-screensaver [force|--force] [kaleidoscope-screensaver options...]
+#   omarchy-kaleidoscope-screensaver [force|--force] [options...]
 #   omarchy-kaleidoscope-screensaver --stop
 
 set -euo pipefail
 
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}"
-PID_FILE="$RUNTIME_DIR/omarchy-kaleidoscope-screensaver.pids"
 LOCK_FILE="$RUNTIME_DIR/omarchy-kaleidoscope-screensaver.lock"
 
 stop_existing() {
-  if [[ -f $PID_FILE ]]; then
-    while read -r pid; do
-      [[ -n $pid ]] && kill "$pid" 2>/dev/null || true
-    done <"$PID_FILE"
-    rm -f "$PID_FILE"
-  fi
+  pkill -x kaleidoscope-wayland 2>/dev/null || true
   pkill -f "kaleidoscope-screensaver --screensaver" 2>/dev/null || true
 }
 
@@ -51,104 +49,41 @@ if ! flock -n 9; then
   exit 0
 fi
 
-# Locate the kaleidoscope binary (next to this script or on PATH)
+# Locate binaries (next to this script or on PATH)
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-if [[ -x "$SCRIPT_DIR/kaleidoscope-screensaver" ]]; then
-  KALEIDOSCOPE_BIN="$SCRIPT_DIR/kaleidoscope-screensaver"
-elif command -v kaleidoscope-screensaver >/dev/null 2>&1; then
-  KALEIDOSCOPE_BIN="$(command -v kaleidoscope-screensaver)"
-else
-  echo "omarchy-kaleidoscope-screensaver: kaleidoscope-screensaver binary not found" >&2
+
+find_bin() {
+  local name="$1"
+  if [[ -x "$SCRIPT_DIR/$name" ]]; then
+    printf '%s\n' "$SCRIPT_DIR/$name"
+  elif command -v "$name" >/dev/null 2>&1; then
+    command -v "$name"
+  fi
+}
+
+unset NO_COLOR
+
+WL_BIN="$(find_bin kaleidoscope-wayland || true)"
+if [[ -n ${WAYLAND_DISPLAY:-} && -n $WL_BIN ]]; then
+  exec "$WL_BIN" "${ARGS[@]}"
+fi
+
+CLI_BIN="$(find_bin kaleidoscope-screensaver || true)"
+if [[ -z $CLI_BIN ]]; then
+  echo "omarchy-kaleidoscope-screensaver: kaleidoscope binaries not found" >&2
   exit 1
 fi
 
-# Ensure colors are enabled even when invoked from non-interactive environments
-unset NO_COLOR
-
-launch_term_cmd() {
-  if command -v foot >/dev/null 2>&1; then
-    foot \
-      --fullscreen \
-      --app-id="org.omarchy.kaleidoscope-screensaver" \
-      --title="Omarchy Kaleidoscope Screensaver" \
-      -o main.pad=0x0 \
-      -o colors.alpha=1.0 \
-      -o colors.background=05060a \
-      -o mouse.hide-when-typing=yes \
-      -- "$KALEIDOSCOPE_BIN" --screensaver "${ARGS[@]}" &
-  elif command -v kitty >/dev/null 2>&1; then
-    kitty \
-      --start-as=fullscreen \
-      --class="org.omarchy.kaleidoscope-screensaver" \
-      -o window_padding_width=0 \
-      -o background_opacity=1.0 \
-      -o background=#05060a \
-      -- "$KALEIDOSCOPE_BIN" --screensaver "${ARGS[@]}" &
-  elif command -v ghostty >/dev/null 2>&1; then
-    ghostty \
-      --fullscreen=true \
-      --window-padding-x=0 \
-      --window-padding-y=0 \
-      --background-opacity=1.0 \
-      --background=#05060a \
-      -e "$KALEIDOSCOPE_BIN" --screensaver "${ARGS[@]}" &
-  elif command -v alacritty >/dev/null 2>&1; then
-    alacritty \
-      --class "org.omarchy.kaleidoscope-screensaver" \
-      -o window.startup_mode=\"Fullscreen\" \
-      -o window.padding.x=0 \
-      -o window.padding.y=0 \
-      -o window.opacity=1.0 \
-      -o colors.primary.background=\"#05060a\" \
-      -e "$KALEIDOSCOPE_BIN" --screensaver "${ARGS[@]}" &
-  else
-    echo "omarchy-kaleidoscope-screensaver: no supported terminal found (foot/kitty/ghostty/alacritty)" >&2
-    exit 1
-  fi
-}
-
-CHILD_PIDS=()
-ORIG_MONITOR=""
-
-cleanup() {
-  for pid in "${CHILD_PIDS[@]}"; do
-    kill "$pid" 2>/dev/null || true
-  done
-  wait 2>/dev/null || true
-  rm -f "$PID_FILE"
-  if [[ -n $ORIG_MONITOR ]] && command -v hyprctl >/dev/null 2>&1; then
-    hyprctl dispatch focusmonitor "$ORIG_MONITOR" >/dev/null 2>&1 || true
-  fi
-}
-trap cleanup EXIT INT TERM HUP
-
-MONITORS=()
-if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-  ORIG_MONITOR=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name' | head -n1 || true)
-  mapfile -t MONITORS < <(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.disabled | not) | .name' || true)
+if command -v foot >/dev/null 2>&1; then
+  exec foot \
+    --fullscreen \
+    --app-id="org.omarchy.kaleidoscope-screensaver" \
+    --title="Omarchy Kaleidoscope Screensaver" \
+    -o main.pad=0x0 \
+    -o colors.alpha=1.0 \
+    -o colors.background=05060a \
+    -o mouse.hide-when-typing=yes \
+    -- "$CLI_BIN" --screensaver "${ARGS[@]}"
 fi
 
-: >"$PID_FILE"
-echo "$$" >>"$PID_FILE"
-
-if (( ${#MONITORS[@]} > 1 )); then
-  for mon in "${MONITORS[@]}"; do
-    hyprctl dispatch focusmonitor "$mon" >/dev/null 2>&1 || true
-    launch_term_cmd
-    pid=$!
-    CHILD_PIDS+=("$pid")
-    echo "$pid" >>"$PID_FILE"
-    sleep 0.12
-  done
-  if [[ -n $ORIG_MONITOR ]]; then
-    hyprctl dispatch focusmonitor "$ORIG_MONITOR" >/dev/null 2>&1 || true
-  fi
-else
-  launch_term_cmd
-  pid=$!
-  CHILD_PIDS+=("$pid")
-  echo "$pid" >>"$PID_FILE"
-fi
-
-# Wait until ANY monitor's screensaver exits (keypress / mouse move), then cleanup closes all
-wait -n "${CHILD_PIDS[@]}" 2>/dev/null || true
+exec "$CLI_BIN" --screensaver "${ARGS[@]}"
